@@ -4,23 +4,25 @@
     "slug": "WeatherApp",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/branding/icon.png",
     "scheme": "weatherapp",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/branding/icon.png",
+      "bundleIdentifier": "com.tushar.weather"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#1c3d5b",
+        "foregroundImage": "./assets/branding/android-adaptive-foreground.png",
+        "backgroundImage": "./assets/branding/android-adaptive-background.png",
+        "monochromeImage": "./assets/branding/android-adaptive-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.INTERNET"
-      ]
+      ],
+      "package": "com.tushar.weather"
     },
     "web": {
       "bundler": "metro",
@@ -32,9 +34,14 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#1c3d5b",
+          "image": "./assets/branding/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "dark": {
+            "image": "./assets/branding/splash-icon.png",
+            "backgroundColor": "#102D4E"
+          }
         }
       ]
     ],
@@ -51,6 +58,7 @@
       "eas": {
         "projectId": "ae91d66c-0607-46fc-b830-5be7efc1b972"
       }
-    }
+    },
+    "backgroundColor": "#224966"
   }
 }

@@ -23,67 +23,43 @@ EXPO_PUBLIC_GEOCODING_API_URL=https://geocoding-api.open-meteo.com/v1/search
 
 `src/config/api.ts` uses Expo's supported static `process.env.EXPO_PUBLIC_...` access. It validates the HTTPS protocol, official Open-Meteo host, and endpoint path before each service request. Missing or incorrect configuration produces a retryable screen with a clear configuration message instead of silently using dummy data. After changing bundle configuration, fully reload development clients; rebuild an installed APK.
 
-## Android APK and EAS cloud environments
+## Installable Android and iOS test builds
 
-This repository previously had no `eas.json`, EAS project association, or declared Android package ID. The new `eas.json` adds:
+The existing EAS project association is `ae91d66c-0607-46fc-b830-5be7efc1b972` (`@imtushar454/WeatherApp`). Name, slug, scheme and version remain unchanged. See [branding and build details](docs/branding-and-builds.md) for assets, startup behavior, prerequisites and verification.
 
-| Build profile | Cloud environment | Artifact |
+| Profile | Environment | Artifact |
 | --- | --- | --- |
-| `preview` | `preview` | Internal standalone release APK |
-| `production` | `production` | Production Android App Bundle (EAS default) |
-
-There is no development-client dependency. A preview APK embeds its JS and works without Metro. `app.json` explicitly declares `android.permission.INTERNET`; API requests use HTTPS. Native directories remain generated through Expo CNG. No signing settings or existing identifiers were changed.
-
-First log in and associate **your intended existing EAS project**, or create one if this is a new application:
+| `preview` (Android) | `preview` | Signed standalone release APK |
+| `preview` (iOS) | `preview` | Physical-device Ad Hoc IPA for provisioned iPhones |
+| `preview-simulator` (iOS) | `preview` | Simulator app; cannot install on an iPhone |
+| `production` | `production` | Existing store distribution settings, unchanged |
 
 ```sh
-npx eas-cli@latest login
-npx eas-cli@latest init
+npx eas-cli@latest build --platform android --profile preview
+npx eas-cli@latest device:create
+npx eas-cli@latest build --platform ios --profile preview
+# Optional, for an iOS simulator only:
+npx eas-cli@latest build --platform ios --profile preview-simulator
 ```
 
-There is currently no `android.package` in app.json. On first build, supply the application's intended package identifier when EAS prompts (or set the existing identifier in app.json beforehand). Keep an existing app's identifier and signing credentials. EAS project/identifier setup is an owner action; this integration does not invent them.
+Both `android.package` and `ios.bundleIdentifier` are `com.tushar.weather`, explicitly selected by the owner for this new app. EAS can create signing credentials during the first interactive build. Preserve those credentials for future updates. Physical iOS builds require a paid Apple Developer Program membership, registered test-device UDIDs, and a distribution certificate/provisioning profile covering those devices. EAS can guide credential setup interactively. Never put signing secrets into source control.
 
-Configure both public endpoints in **each** environment used by the build profiles. These current EAS CLI commands create or update the variables:
+The preview EAS environment was checked and already contains both expected public Open-Meteo endpoints. Existing environment selections and `.env.local` are preserved. For a different account/project, verify them before building:
+
+```sh
+npx eas-cli@latest env:list --environment preview
+```
+
+If either variable is absent, configure it in that EAS environment using the Expo dashboard or `eas env:set`:
 
 ```sh
 npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_WEATHER_API_URL --value https://api.open-meteo.com/v1/forecast --visibility plaintext
 npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_GEOCODING_API_URL --value https://geocoding-api.open-meteo.com/v1/search --visibility plaintext
-npx eas-cli@latest env:set --environment production --name EXPO_PUBLIC_WEATHER_API_URL --value https://api.open-meteo.com/v1/forecast --visibility plaintext
-npx eas-cli@latest env:set --environment production --name EXPO_PUBLIC_GEOCODING_API_URL --value https://geocoding-api.open-meteo.com/v1/search --visibility plaintext
-npx eas-cli@latest env:list --environment preview
-npx eas-cli@latest env:list --environment production
 ```
 
-Then build an APK:
+These values are public bundle configuration, not secrets. Cloud builds select the `preview` environment and do not depend on ignored `.env.local`. Both preview builds embed their application code and run without Expo Go or Metro. Changing the endpoints requires rebuilding the binary. Production continues to select `production`; its cloud variables were not modified by this work.
 
-```sh
-npx eas-cli@latest build --platform android --profile preview
-```
-
-For the production store bundle:
-
-```sh
-npx eas-cli@latest build --platform android --profile production
-```
-
-The explicit profile `environment` selects cloud values during JS bundling. Git-ignored `.env.local` is not uploaded or required by cloud builds. Cloud variables have **not** been configured by this task because the repository is not associated with an EAS project. Run the setup above before building. No cloud build, submission, publication, or credential upload was triggered.
-
-For local Expo/Gradle builds, supply the values in the bundling process. Either use the ignored `.env.local` above or pull the selected public environment:
-
-```sh
-npx eas-cli@latest env:pull --environment preview --path .env.local
-npx expo run:android --variant release
-```
-
-Alternatively, export both `EXPO_PUBLIC_...` variables in the shell/CI process invoking Expo or generated Gradle builds. They must be present **when Metro creates the JS bundle**, not supplied at app runtime. A local release requires the Android SDK; a local EAS build also requires the appropriate native build tooling. Do not hand-edit generated `android/` or `ios/` files.
-
-The release-bundle check used no local dotenv files:
-
-```sh
-EXPO_NO_DOTENV=1 EXPO_PUBLIC_WEATHER_API_URL=https://api.open-meteo.com/v1/forecast EXPO_PUBLIC_GEOCODING_API_URL=https://geocoding-api.open-meteo.com/v1/search npx expo export --platform android --no-bytecode --output-dir /tmp/weather-android
-```
-
-Both endpoints were found as literal strings in the resulting Android JS bundle, with no remaining `process.env.EXPO_PUBLIC_...` references. `--no-bytecode` is only used to inspect JS for this check; EAS builds retain their normal Hermes configuration. This verifies bundling, **not** standalone APK runtime operation.
+Native directories are generated by Expo CNG and are not checked in. EAS applies the config plugins during its build; a new binary is required for the icon and native splash changes. No remote build, submission, publication or credential change was triggered.
 
 ## Live data and navigation
 
