@@ -7,20 +7,29 @@ import { formatTemperature as temp } from '@/utils/weather';
 import { WeatherBackground } from '@/components/WeatherBackground';
 import { ForecastPanel, HourlyForecast, WeeklyForecast } from '@/components/WeatherForecast';
 
+import { useFavorites } from '@/state/FavoritesProvider';
+
 function goBack() { if (router.canGoBack()) router.back(); else router.replace('/'); }
 
 export default function WeatherDetailsScreen() {
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const location = getWeatherLocationById(typeof id === 'string' ? id : '');
   const insets = useSafeAreaInsets();
+  const { isFavorite, toggleFavorite, status } = useFavorites();
+  const favorited = location ? isFavorite(location.id) : false;
   return (
     <View className="flex-1 bg-[#438dc5]">
       <WeatherBackground type={location?.backgroundType} />
       <View className="mx-auto w-full max-w-[600px] flex-1" style={{ paddingTop: insets.top }}>
-        <View className="h-11 justify-center px-3">
+        <View className="h-11 flex-row items-center justify-between px-3">
           <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back to weather locations" className="h-11 w-11 items-center justify-center rounded-full bg-[#15517f]/25">
             <Ionicons name="chevron-back" size={27} color="white" />
           </Pressable>
+          {location && status === 'ready' && (
+            <Pressable onPress={() => toggleFavorite(location.id)} accessibilityRole="button" accessibilityLabel={`${favorited ? 'Remove' : 'Add'} ${location.city} ${favorited ? 'from' : 'to'} favorites`} accessibilityState={{ selected: favorited }} className="h-11 w-11 items-center justify-center rounded-full bg-[#15517f]/25">
+              <Ionicons name={favorited ? 'heart' : 'heart-outline'} size={27} color={favorited ? '#ff8fa8' : 'white'} />
+            </Pressable>
+          )}
         </View>
         {location ? (
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 15, paddingBottom: Math.max(insets.bottom, 20) }}>
