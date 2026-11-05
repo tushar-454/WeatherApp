@@ -1,61 +1,80 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useNow } from '@/hooks/useNow';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getWeatherLocationById } from '@/data/weather';
 import { formatTemperature as temp } from '@/utils/weather';
 import { WeatherBackground } from '@/components/WeatherBackground';
 import { ForecastPanel, HourlyForecast, WeeklyForecast } from '@/components/WeatherForecast';
-
+import { WeatherSkeleton } from '@/components/WeatherSkeleton';
 import { useFavorites } from '@/state/FavoritesProvider';
-
+import { useWeather } from '@/hooks/useWeather';
+import { locationFromParams } from '@/services/locationRoute';
+import { lookupLocation } from '@/services/geocoding';
+import { isAbort } from '@/services/http';
+import { legacyLocations } from '@/data/legacyLocations';
+import type { Location } from '@/types/weather';
 function goBack() { if (router.canGoBack()) router.back(); else router.replace('/'); }
-
+function InfoTile({ title, icon, value, description, loading }: { title: string; icon: 'thermometer-outline' | 'water-outline'; value: string; description: string; loading: boolean }) {
+  return <View className="flex-1"><ForecastPanel testID={`info-${title}`}><View className="h-[146px] p-4"><View className="flex-row items-center gap-1"><Ionicons name={icon} size={14} color="#c0d8ee" /><Text className="text-[11px] font-medium text-[#c0d8ee]">{title}</Text></View><View className="mt-2 h-10 justify-center">{loading ? <WeatherSkeleton width={70} height={34} /> : <Text className="text-[32px] text-white">{value}</Text>}</View><View className="mt-1 h-9">{loading ? <WeatherSkeleton width={100} height={14} /> : <Text numberOfLines={2} className="text-[13px] text-white/90">{description}</Text>}</View></View></ForecastPanel></View>;
+}
 export default function WeatherDetailsScreen() {
-  const { id } = useLocalSearchParams<{ id?: string | string[] }>();
-  const location = getWeatherLocationById(typeof id === 'string' ? id : '');
+  const now = useNow();
+  const params = useLocalSearchParams<Record<string, string | string[]>>();
+  const id = typeof params.id === 'string' ? params.id : '';
+  const serializedParams = JSON.stringify(params);
+  const routeLocation = useMemo(() => locationFromParams(JSON.parse(serializedParams)), [serializedParams]);
+  const { locations, isFavorite, toggleFavorite, status, saveError, reload, retrySave } = useFavorites();
+  const knownLocation = locations.find(location => location.id === id) ?? routeLocation ?? legacyLocations[id];
+  const [lookup, setLookup] = useState<{ id: string; location?: Location; error?: string }>({ id: '' });
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  useEffect(() => {
+    if (knownLocation || !id || status === 'loading') return;
+    const controller = new AbortController();
+    void lookupLocation(id, controller.signal).then(location => { if (!controller.signal.aborted) setLookup({ id, location }); }).catch(error => { if (!isAbort(error) && !controller.signal.aborted) setLookup({ id, error: error instanceof Error ? error.message : 'Location is unavailable. Please retry.' }); });
+    return () => controller.abort();
+  }, [id, knownLocation, status, lookupAttempt]);
+  const location = knownLocation ?? (lookup.id === id ? lookup.location : undefined);
+  const { data, loading, error, updatedAt, retry } = useWeather(location);
+  const lookupError = lookup.id === id ? lookup.error : undefined;
+  const failure = error ?? lookupError ?? (!id ? 'This location link is invalid. Search for the city again.' : undefined);
+  const initialLoading = !data && !failure;
   const insets = useSafeAreaInsets();
-  const { isFavorite, toggleFavorite, status } = useFavorites();
   const favorited = location ? isFavorite(location.id) : false;
-  return (
-    <View className="flex-1 bg-[#438dc5]">
-      <WeatherBackground type={location?.backgroundType} />
-      <View className="mx-auto w-full max-w-[600px] flex-1" style={{ paddingTop: insets.top }}>
-        <View className="h-11 flex-row items-center justify-between px-3">
-          <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back to weather locations" className="h-11 w-11 items-center justify-center rounded-full bg-[#15517f]/25">
-            <Ionicons name="chevron-back" size={27} color="white" />
-          </Pressable>
-          {location && status === 'ready' && (
-            <Pressable onPress={() => toggleFavorite(location.id)} accessibilityRole="button" accessibilityLabel={`${favorited ? 'Remove' : 'Add'} ${location.city} ${favorited ? 'from' : 'to'} favorites`} accessibilityState={{ selected: favorited }} className="h-11 w-11 items-center justify-center rounded-full bg-[#15517f]/25">
-              <Ionicons name={favorited ? 'heart' : 'heart-outline'} size={27} color={favorited ? '#ff8fa8' : 'white'} />
-            </Pressable>
-          )}
-        </View>
-        {location ? (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 15, paddingBottom: Math.max(insets.bottom, 20) }}>
-            <View className="items-center pb-11 pt-2">
-              <Text accessibilityRole="header" className="text-center text-[34px] font-normal tracking-[-0.5px] text-white">{location.city}</Text>
-              <Text accessibilityLabel={`${location.temperature} degrees Fahrenheit`} className="text-[96px] font-extralight leading-[108px] tracking-[-5px] text-white">{temp(location.temperature)}</Text>
-              <Text className="text-[21px] font-medium text-white">{location.condition}</Text>
-              <Text className="mt-0.5 text-[19px] font-medium text-white">H:{temp(location.high)}  L:{temp(location.low)}</Text>
-            </View>
-            <HourlyForecast location={location} />
-            <WeeklyForecast location={location} />
-            <View className="flex-row gap-3">
-              <View className="flex-1"><ForecastPanel><View className="min-h-[126px] p-4"><View className="flex-row items-center gap-1"><Ionicons name="thermometer-outline" size={14} color="#c0d8ee" /><Text className="text-[11px] font-medium text-[#c0d8ee]">FEELS LIKE</Text></View><Text className="mt-2 text-[32px] text-white">{temp(location.feelsLike)}</Text><Text className="mt-1 text-[13px] text-white/90">Similar to the actual temperature.</Text></View></ForecastPanel></View>
-              <View className="flex-1"><ForecastPanel><View className="min-h-[126px] p-4"><View className="flex-row items-center gap-1"><Ionicons name="water-outline" size={14} color="#c0d8ee" /><Text className="text-[11px] font-medium text-[#c0d8ee]">HUMIDITY</Text></View><Text className="mt-2 text-[32px] text-white">{location.humidity}%</Text><Text className="mt-1 text-[13px] text-white/90">Relative humidity.</Text></View></ForecastPanel></View>
-            </View>
-            <Text className="py-2 text-center text-[11px] text-white/65">Mock forecast · All temperatures in °F</Text>
-          </ScrollView>
-        ) : (
-          <View className="flex-1 items-center justify-center px-8">
-            <Ionicons name="cloud-offline-outline" size={48} color="white" />
-            <Text className="mt-4 text-center text-2xl font-semibold text-white">Location unavailable</Text>
-            <Text className="mt-2 text-center text-base text-white/85">This location is not in our sample forecast.</Text>
-            <Pressable accessibilityRole="button" onPress={goBack} className="mt-6 min-h-12 justify-center rounded-full bg-[#194e78] px-6"><Text className="text-base font-semibold text-white">Back to Weather</Text></Pressable>
-          </View>
-        )}
+  const [refreshing, setRefreshing] = useState(false);
+  const stale = !!data && (!!failure || now - (updatedAt ?? 0) >= 15 * 60 * 1000);
+  async function refresh() { setRefreshing(true); try { await retry(); } finally { setRefreshing(false); } }
+  function retryAll() {
+    if (status === 'error') void reload();
+    if (location) void retry(); else { setLookup({ id }); setLookupAttempt(value => value + 1); }
+  }
+  const feelsLikeDescription = data?.feelsLike == null || data.temperature == null ? 'Measurement unavailable.' : Math.abs(data.feelsLike - data.temperature) < 3 ? 'Similar to the actual temperature.' : data.feelsLike > data.temperature ? 'Feels warmer than the actual temperature.' : 'Feels cooler than the actual temperature.';
+  return <View className="flex-1 bg-[#438dc5]">
+    <WeatherBackground type={data?.backgroundType} />
+    <View className="mx-auto w-full max-w-[600px] flex-1" style={{ paddingTop: insets.top }}>
+      <View className="h-11 flex-row items-center justify-between px-3">
+        <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back to weather locations" className="h-11 w-11 items-center justify-center rounded-full bg-[#15517f]/25"><Ionicons name="chevron-back" size={27} color="white" /></Pressable>
+        <Pressable disabled={!location || status !== 'ready'} onPress={() => location && toggleFavorite(location)} accessibilityRole="button" accessibilityLabel={`${favorited ? 'Remove' : 'Add'} ${location?.name ?? 'location'} ${favorited ? 'from' : 'to'} favorites`} accessibilityState={{ selected: favorited, disabled: !location || status !== 'ready' }} className="h-11 w-11 items-center justify-center rounded-full bg-[#15517f]/25" style={{ opacity: location && status === 'ready' ? 1 : 0.5 }}><Ionicons name={favorited ? 'heart' : 'heart-outline'} size={27} color={favorited ? '#ff8fa8' : 'white'} /></Pressable>
       </View>
+      <ScrollView showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor="white" colors={['#ffffff']} />} contentContainerStyle={{ paddingHorizontal: 15, paddingBottom: Math.max(insets.bottom, 20) }}>
+        <View testID="forecast-header" className="items-center pb-5 pt-2">
+          <View className="h-11 w-full justify-center"><Text numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header" className="text-center text-[34px] font-normal tracking-[-0.5px] text-white">{location?.name ?? (initialLoading ? 'Loading location…' : 'Location unavailable')}</Text></View>
+          <View className="h-[108px] justify-center">{initialLoading ? <WeatherSkeleton width={145} height={88} /> : <Text className="text-[96px] font-extralight leading-[108px] tracking-[-5px] text-white">{temp(data?.temperature)}</Text>}</View>
+          <View className="h-7 justify-center">{initialLoading ? <WeatherSkeleton width={125} height={22} /> : <Text className="text-[21px] font-medium text-white">{data?.condition ?? 'Weather unavailable'}</Text>}</View>
+          <View className="mt-0.5 h-[26px] justify-center">{initialLoading ? <WeatherSkeleton width={112} height={20} /> : <Text className="text-[19px] font-medium text-white">H:{temp(data?.high)}  L:{temp(data?.low)}</Text>}</View>
+          <Pressable disabled={!failure && !stale && !saveError && status !== 'error'} onPress={saveError ? retrySave : retryAll} accessibilityRole="button" className="h-12 w-full justify-center">
+            <Text accessibilityLiveRegion="polite" numberOfLines={2} className="text-center text-xs text-white/85">{saveError ? 'Favorites could not be saved · Tap to retry' : status === 'error' ? 'Favorites unavailable · Tap to retry' : failure ? data ? 'Saved forecast · Update failed · Tap to retry' : `${failure} Tap to retry.` : loading && data ? 'Updating weather…' : stale ? 'Saved forecast · Tap to refresh' : ''}</Text>
+          </Pressable>
+        </View>
+        <HourlyForecast location={data} loading={initialLoading} />
+        <WeeklyForecast location={data} loading={initialLoading} />
+        <View className="flex-row gap-3">
+          <InfoTile title="FEELS LIKE" icon="thermometer-outline" value={temp(data?.feelsLike)} description={feelsLikeDescription} loading={initialLoading} />
+          <InfoTile title="HUMIDITY" icon="water-outline" value={data?.humidity == null ? '—' : `${Math.round(data.humidity)}%`} description="Relative humidity." loading={initialLoading} />
+        </View>
+        <Text className="py-2 text-center text-[11px] text-white/65"><Link href="https://open-meteo.com/">Weather: Open-Meteo</Link> · <Link href="https://www.geonames.org/">Locations: GeoNames</Link> · °F{data ? `\n${data.timezone} · ${stale ? 'Saved' : 'Updated'} ${new Intl.DateTimeFormat('en-US', { timeZone: data.timezone, hour: 'numeric', minute: '2-digit' }).format(new Date((updatedAt ?? now)))}` : ''}</Text>
+      </ScrollView>
     </View>
-  );
+  </View>;
 }

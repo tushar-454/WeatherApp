@@ -1,58 +1,57 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defaultLocations, searchableLocations, getWeatherLocationById, searchLocations } from '../src/data/weather.ts';
+import { mapWeatherResponse, mapWeatherCode, formatLocalTime, visibleHourly, localDate } from '../src/services/weatherMapper.ts';
+import { buildWeatherUrl, fetchWeather } from '../src/services/weather.ts';
 import { formatTemperature, getForecastBounds, getTemperatureRange } from '../src/utils/weather.ts';
-
-test('home and search datasets have globally unique IDs and complete, consistent forecasts', () => {
-  const locations = [...defaultLocations, ...searchableLocations];
-  assert.equal(new Set(locations.map(item => item.id)).size, locations.length);
-  assert.equal(defaultLocations.length, 7);
-  assert.equal(searchableLocations.length, 15);
-  for (const item of locations) {
-    assert.equal(getWeatherLocationById(item.id), item);
-    assert.equal(item.hourlyForecast.length, 24);
-    assert.equal(item.weeklyForecast.length, 10);
-    assert.equal(item.hourlyForecast[0].temperature, item.temperature);
-    assert.equal(item.weeklyForecast[0].high, item.high);
-    assert.equal(item.weeklyForecast[0].low, item.low);
-    assert.ok(item.weeklyForecast.every(day => day.low <= day.high));
-  }
+import { weatherEndpoint, geocodingEndpoint, validateEndpoint } from '../src/config/api.ts';
+import { dhaka, forecast, instant } from './fixtures/weather.mjs';
+process.env.EXPO_PUBLIC_WEATHER_API_URL = 'https://api.open-meteo.com/v1/forecast';
+process.env.EXPO_PUBLIC_GEOCODING_API_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+test('maps current, hourly, seven daily rows, requested measurements and units', () => {
+  const mapped=mapWeatherResponse(forecast());
+  assert.equal(mapped.temperature,81.2); assert.equal(mapped.feelsLike,85.1); assert.equal(mapped.humidity,64);
+  assert.equal(mapped.high,87); assert.equal(mapped.low,70); assert.equal(mapped.timezone,'Asia/Dhaka');
+  assert.equal(mapped.hourlyForecast.length,168); assert.equal(mapped.weeklyForecast.length,7);
+  assert.equal(mapped.weeklyForecast[0].day,'Today'); assert.equal(mapped.weeklyForecast[1].day,'Fri');
+  assert.equal(mapped.weeklyForecast[0].uvIndex,3); assert.equal(mapped.units.windSpeed,'mp/h'); assert.equal(mapped.units.precipitation,'inch');
+  const hours=visibleHourly(mapped,instant); assert.equal(hours.length,24); assert.equal(hours[0].hour,'4PM'); assert.equal(hours[0].precipitationProbability,40);
 });
-
-test('search trims whitespace, ignores case, searches only the separate catalog, and matches airports', () => {
-  assert.equal(searchLocations(''), defaultLocations);
-  assert.equal(searchLocations('   '), defaultLocations);
-  assert.deepEqual(searchLocations('  DhA ').map(item => item.id), ['dhaka']);
-  assert.deepEqual(searchLocations('par').map(item => item.id), ['paris']);
-  assert.deepEqual(searchLocations('CDG').map(item => item.id), ['paris']);
-  assert.deepEqual(searchLocations('Bangladesh').map(item => item.id), ['dhaka', 'chittagong']);
-  assert.deepEqual(searchLocations('cupertino'), []);
-  assert.deepEqual(searchLocations('unknown city'), []);
+test('all weather codes, including night, snow, fog, thunderstorm and unknown', () => {
+  for (const [code,type] of [[0,'sunny'],[1,'sunny'],[2,'partly-cloudy'],[3,'cloudy'],[45,'fog'],[48,'fog'],[51,'rain'],[57,'rain'],[67,'rain'],[82,'rain'],[71,'snow'],[77,'snow'],[86,'snow'],[95,'thunderstorm'],[99,'thunderstorm'],[777,'unknown']]) assert.equal(mapWeatherCode(code).conditionType,type);
+  assert.equal(mapWeatherCode(0,false).conditionType,'clear'); assert.equal(mapWeatherCode(2,false).conditionType,'partly-cloudy-night');
+  assert.equal(mapWeatherCode(3,false).backgroundType,'night'); assert.equal(mapWeatherCode(null).condition,'Conditions unavailable');
 });
-
-test('unknown or missing IDs return undefined', () => {
-  assert.equal(getWeatherLocationById('unknown'), undefined);
-  assert.equal(getWeatherLocationById(''), undefined);
+test('missing arrays, null measurements and different array lengths never invent values', () => {
+  const raw=forecast(); raw.hourly.temperature_2m=[null]; raw.hourly.weather_code=[]; raw.daily.temperature_2m_min=[null]; delete raw.current.apparent_temperature; delete raw.current.relative_humidity_2m;
+  const mapped=mapWeatherResponse(raw); assert.equal(mapped.low,null); assert.equal(mapped.feelsLike,null); assert.equal(mapped.humidity,null);
+  assert.equal(mapped.hourlyForecast[20].temperature,null); assert.equal(mapped.hourlyForecast[0].conditionType,'unknown'); assert.equal(mapped.weeklyForecast[1].low,null);
+  delete raw.hourly; delete raw.daily; const missing=mapWeatherResponse(raw);
+  assert.equal(missing.weeklyForecast.length,7); assert.equal(missing.high,null); assert.equal(visibleHourly(missing,instant)[0].temperature,null);
+  for (const invalid of [null,[],{}, {current:{time:1},timezone:'invalid'}]) assert.throws(()=>mapWeatherResponse(invalid),/incomplete/);
 });
-
-test('temperature formatting defaults to Fahrenheit and supports future Celsius display', () => {
-  assert.equal(formatTemperature(67), '67°');
-  assert.equal(formatTemperature(32, 'C'), '0°');
-  assert.equal(formatTemperature(-4, 'C'), '-20°');
+test('temperatures respect response units and unknown units stay unavailable', () => {
+  const raw=forecast(); raw.current.temperature_2m=20; raw.current_units.temperature_2m='°C';
+  assert.equal(mapWeatherResponse(raw).temperature,68); delete raw.current_units.temperature_2m; assert.equal(mapWeatherResponse(raw).temperature,null);
 });
-
-test('range positions use shared extremes and remain bounded for edge cases', () => {
-  assert.deepEqual(getForecastBounds([{ low: 40, high: 60 }, { low: 50, high: 80 }]), { min: 40, max: 80 });
-  assert.deepEqual(getTemperatureRange(50, 70, 40, 80), { left: 0.25, width: 0.5 });
-  assert.deepEqual(getTemperatureRange(40, 80, 40, 80), { left: 0, width: 1 });
-  assert.deepEqual(getTemperatureRange(30, 90, 40, 80), { left: 0, width: 1 });
-  assert.deepEqual(getTemperatureRange(50, 50, 50, 50), { left: 0, width: 1 });
-  assert.deepEqual(getForecastBounds([]), { min: 0, max: 0 });
-  for (const location of [...defaultLocations, ...searchableLocations]) {
-    const { min, max } = getForecastBounds(location.weeklyForecast);
-    for (const day of location.weeklyForecast) {
-      const range = getTemperatureRange(day.low, day.high, min, max);
-      assert.ok(range.width > 0 && range.left >= 0 && range.left + range.width <= 1.000001);
-    }
-  }
+test('timezone labels are independent of device timezone and account for DST transitions', () => {
+  const time=Date.parse('2026-11-05T22:30:00Z')/1000;
+  assert.equal(formatLocalTime(time,'Asia/Dhaka'),'4:30 AM'); assert.equal(localDate(time,'Asia/Tokyo'),'2026-11-06');
+  assert.equal(formatLocalTime(Date.parse('2026-11-01T05:30:00Z')/1000,'America/New_York'),'1:30 AM');
+  assert.equal(formatLocalTime(Date.parse('2026-11-01T06:30:00Z')/1000,'America/New_York'),'1:30 AM');
+  const raw=forecast(); raw.timezone='America/New_York'; raw.utc_offset_seconds=-14400; raw.daily.time=Array.from({length:7},(_,i)=>Date.parse('2026-11-01T04:00:00Z')/1000+i*86400);
+  assert.equal(mapWeatherResponse(raw).weeklyForecast[1].date,'2026-11-02');
+});
+test('request parameters are complete, HTTPS-only and coordinates are validated', () => {
+  const url=new URL(buildWeatherUrl(dhaka)); assert.equal(url.searchParams.get('forecast_days'),'7'); assert.equal(url.searchParams.get('timezone'),'auto'); assert.equal(url.searchParams.get('timeformat'),'unixtime'); assert.equal(url.searchParams.get('temperature_unit'),'fahrenheit');
+  assert.match(url.searchParams.get('hourly'),/precipitation_probability/); assert.match(url.searchParams.get('current'),/apparent_temperature/);
+  for (const coordinates of [{latitude:91,longitude:0},{latitude:0,longitude:181},{latitude:NaN,longitude:0}]) assert.throws(()=>buildWeatherUrl(coordinates),/coordinates/);
+  assert.match(weatherEndpoint(),/^https:/); assert.match(geocodingEndpoint(),/^https:/);
+  for (const endpoint of [undefined,'','http://api.open-meteo.com/v1/forecast','https://example.com/v1/forecast','https://user:pass@api.open-meteo.com/v1/forecast']) assert.throws(()=>validateEndpoint(endpoint,'TEST','api.open-meteo.com','/v1/forecast'),/TEST/);
+});
+test('weather service supports cancellation', async () => { const controller=new AbortController(); controller.abort(); await assert.rejects(fetchWeather(dhaka,controller.signal),{name:'AbortError'}); });
+test('temperature formatting and range bars tolerate null, NaN and zero length ranges', () => {
+  assert.equal(formatTemperature(67),'67°'); assert.equal(formatTemperature(32,'C'),'0°'); assert.equal(formatTemperature(null),'—'); assert.equal(formatTemperature(NaN),'—');
+  assert.deepEqual(getForecastBounds([{low:40,high:60},{low:null,high:80}]),{min:40,max:80});
+  assert.deepEqual(getTemperatureRange(50,70,40,80),{left:.25,width:.5}); assert.deepEqual(getTemperatureRange(null,70,40,80),{left:0,width:0});
+  assert.deepEqual(getTemperatureRange(50,50,50,50),{left:0,width:1}); assert.deepEqual(getForecastBounds([]),{min:0,max:0}); assert.deepEqual(getTemperatureRange(NaN,70,40,80),{left:0,width:0});
 });

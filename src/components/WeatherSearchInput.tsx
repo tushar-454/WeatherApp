@@ -6,8 +6,8 @@ export function WeatherSearchInput({ value, onChangeText }: { value: string; onC
     <View className="min-h-[50px] flex-row items-center rounded-full border border-white/15 bg-[#142f49]/85 pl-4 pr-1">
       <Ionicons name="search" size={21} color="#afc5d7" />
       <TextInput
-        accessibilityLabel="Search for a city or airport"
-        placeholder="Search for a city or airport"
+        accessibilityLabel="Search for a city or postal code"
+        placeholder="Search for a city or postal code"
         placeholderTextColor="#afc5d7"
         value={value} onChangeText={onChangeText}
         autoCorrect={false} autoCapitalize="none" returnKeyType="search"

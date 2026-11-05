@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
-import type { BackgroundType } from '@/data/weather';
+import type { BackgroundType } from '@/types/weather';
 
 const palettes: Record<BackgroundType, readonly [string, string, string]> = {
   day: ['rgba(91,145,191,0.08)', 'rgba(34,116,181,0.2)', 'rgba(39,119,184,0.4)'],
