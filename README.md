@@ -1,56 +1,41 @@
-# Welcome to your Expo app 👋
+# Weather
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A two-screen Apple Weather-inspired Expo prototype. Uses the existing Expo SDK 58, React Native 0.88, Expo Router, and NativeWind 5 / Tailwind 4 configuration. Weather is deterministic local mock data, in Fahrenheit; no location permissions or weather services are used.
 
-## Get started
+## Run
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Open with an SDK-compatible Expo Go client, or use `npm run web` for a browser preview.
 
-### Other setup steps
+## Structure
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+- `src/app/index.tsx`: weather locations and search, with a keyboard-aware bottom input.
+- `src/app/weather/[id].tsx`: scrollable details, hourly and ten-day forecasts, and invalid-ID fallback.
+- `src/app/_layout.tsx`: native stack with custom headers, back gestures, and the locations route as the deep-link anchor.
+- `src/data/weather.ts`: typed `defaultLocations` (7) and distinct `searchableLocations` (15), shared ID lookup, and normalized city/country/airport search.
+- `src/utils/weather.ts`: temperature formatting and proportional forecast range calculations.
+- `src/components/`: shared cards, condition icons, sky backgrounds, search input, and forecast panels.
+- `assets/images/weather-sky.webp`: locally bundled generated sky texture (about 34 KB); condition-based overlays and crops provide atmospheric variants.
+- `tests/weather.test.mjs`: focused search, lookup, dataset consistency, temperature formatting, and range geometry tests.
 
-## Learn more
+Navigation passes only the location ID. Both datasets use the same card and details components. The home screen stays mounted in the stack, preserving its search input when returning. Clearing the query restores the home list; queries never modify it.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Checks
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```sh
+npx tsc --noEmit
+npx expo lint
+npm test
+npx expo install --check
+npx expo-doctor
+```
 
-## Join the community
+`npm test` uses Node's built-in test API and TypeScript stripping (Node 22.18+ or Node 24); no test framework is required. Start Expo once after adding routes to refresh its generated route types before running TypeScript.
 
-Join our community of developers creating universal apps.
+The only added runtime packages are `expo-linear-gradient` (sky and temperature gradients) and `@expo/vector-icons` (cross-platform interface/weather icons), installed with `npx expo install`.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Native device validation is still required for iOS/Android keyboard, safe area, and gesture behavior. Browser testing does not verify those native features. This prototype intentionally has no live weather, persistence, location services, settings, or additional screens.
