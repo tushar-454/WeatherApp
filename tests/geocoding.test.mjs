@@ -47,3 +47,35 @@ test('HTTP handles malformed JSON, timeout, abort and a bounded retry after tran
  const aborted=fetchJson('https://example.com',controller.signal,fetcher); controller.abort(); await assert.rejects(aborted,{name:'AbortError'});
  await assert.rejects(fetchJson('https://example.com',undefined,fetcher,1),/timed out/);
 });
+
+test('default debounce waits exactly 250ms and each keystroke resets the timer', async t => {
+ t.mock.timers.enable({ apis: ['setTimeout'] });
+ const calls=[]; const search=createLocationSearch(async query => { calls.push(query); return [dhaka]; });
+ search.setQuery(''); search.setQuery('D'); t.mock.timers.tick(1000); assert.equal(calls.length,0);
+ search.setQuery('Dh'); t.mock.timers.tick(100); search.setQuery('Dha');
+ t.mock.timers.tick(100); search.setQuery('Dhak'); t.mock.timers.tick(100); search.setQuery('Dhaka');
+ assert.equal(search.getSnapshot().query,'Dhaka'); assert.equal(calls.length,0);
+ t.mock.timers.tick(249); assert.equal(calls.length,0); t.mock.timers.tick(1); assert.deepEqual(calls,['Dhaka']);
+ await Promise.resolve(); assert.equal(search.getSnapshot().status,'success'); search.cancel();
+});
+
+test('unchanged normalized query deduplicates pending and completed requests; retry remains explicit', async t => {
+ t.mock.timers.enable({ apis: ['setTimeout'] });
+ const calls=[]; const gate=deferred(); const store=createLocationSearch((query,signal)=>{calls.push({query,signal});return gate.promise;});
+ store.setQuery(' Dhaka '); t.mock.timers.tick(100); store.setQuery('DHAKA');
+ t.mock.timers.tick(150); assert.equal(calls.length,1); assert.equal(calls[0].signal.aborted,false);
+ store.setQuery('dhaka'); t.mock.timers.tick(250); assert.equal(calls.length,1);
+ gate.resolve([dhaka]); await Promise.resolve(); store.setQuery(' DHAKA '); t.mock.timers.tick(250); assert.equal(calls.length,1);
+ store.retry(); t.mock.timers.tick(250); assert.equal(calls.length,2); store.cancel();
+});
+
+test('clearing input or disposing prevents ignored-abort responses from publishing', async t => {
+ t.mock.timers.enable({ apis: ['setTimeout'] });
+ for (const clear of [true,false]) {
+  const gate=deferred(); let signal; const store=createLocationSearch((_query,s)=>{signal=s;return gate.promise;});
+  store.setQuery('Dhaka'); t.mock.timers.tick(250);
+  if(clear)store.setQuery('');else store.cancel();
+  assert.equal(signal.aborted,true); const snapshot=store.getSnapshot(); gate.resolve([dhaka]); await Promise.resolve();
+  assert.equal(store.getSnapshot(),snapshot);
+ }
+});

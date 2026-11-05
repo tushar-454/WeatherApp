@@ -9,8 +9,8 @@ process.env.EXPO_PUBLIC_WEATHER_API_URL = 'https://api.open-meteo.com/v1/forecas
 process.env.EXPO_PUBLIC_GEOCODING_API_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 test('maps current, hourly, seven daily rows, requested measurements and units', () => {
   const mapped=mapWeatherResponse(forecast());
-  assert.equal(mapped.temperature,81.2); assert.equal(mapped.feelsLike,85.1); assert.equal(mapped.humidity,64);
-  assert.equal(mapped.high,87); assert.equal(mapped.low,70); assert.equal(mapped.timezone,'Asia/Dhaka');
+  assert.equal(mapped.temperature,28); assert.equal(mapped.feelsLike,30); assert.equal(mapped.humidity,64);
+  assert.equal(mapped.high,31); assert.equal(mapped.low,20); assert.equal(mapped.timezone,'Asia/Dhaka');
   assert.equal(mapped.hourlyForecast.length,168); assert.equal(mapped.weeklyForecast.length,7);
   assert.equal(mapped.weeklyForecast[0].day,'Today'); assert.equal(mapped.weeklyForecast[1].day,'Fri');
   assert.equal(mapped.weeklyForecast[0].uvIndex,3); assert.equal(mapped.units.windSpeed,'mp/h'); assert.equal(mapped.units.precipitation,'inch');
@@ -31,7 +31,7 @@ test('missing arrays, null measurements and different array lengths never invent
 });
 test('temperatures respect response units and unknown units stay unavailable', () => {
   const raw=forecast(); raw.current.temperature_2m=20; raw.current_units.temperature_2m='°C';
-  assert.equal(mapWeatherResponse(raw).temperature,68); delete raw.current_units.temperature_2m; assert.equal(mapWeatherResponse(raw).temperature,null);
+  assert.equal(mapWeatherResponse(raw).temperature,20); delete raw.current_units.temperature_2m; assert.equal(mapWeatherResponse(raw).temperature,null);
 });
 test('timezone labels are independent of device timezone and account for DST transitions', () => {
   const time=Date.parse('2026-11-05T22:30:00Z')/1000;
@@ -42,7 +42,7 @@ test('timezone labels are independent of device timezone and account for DST tra
   assert.equal(mapWeatherResponse(raw).weeklyForecast[1].date,'2026-11-02');
 });
 test('request parameters are complete, HTTPS-only and coordinates are validated', () => {
-  const url=new URL(buildWeatherUrl(dhaka)); assert.equal(url.searchParams.get('forecast_days'),'7'); assert.equal(url.searchParams.get('timezone'),'auto'); assert.equal(url.searchParams.get('timeformat'),'unixtime'); assert.equal(url.searchParams.get('temperature_unit'),'fahrenheit');
+  const url=new URL(buildWeatherUrl(dhaka)); assert.equal(url.searchParams.get('forecast_days'),'7'); assert.equal(url.searchParams.get('timezone'),'auto'); assert.equal(url.searchParams.get('timeformat'),'unixtime'); assert.equal(url.searchParams.get('temperature_unit'),'celsius');
   assert.match(url.searchParams.get('hourly'),/precipitation_probability/); assert.match(url.searchParams.get('current'),/apparent_temperature/);
   for (const coordinates of [{latitude:91,longitude:0},{latitude:0,longitude:181},{latitude:NaN,longitude:0}]) assert.throws(()=>buildWeatherUrl(coordinates),/coordinates/);
   assert.match(weatherEndpoint(),/^https:/); assert.match(geocodingEndpoint(),/^https:/);
@@ -50,8 +50,19 @@ test('request parameters are complete, HTTPS-only and coordinates are validated'
 });
 test('weather service supports cancellation', async () => { const controller=new AbortController(); controller.abort(); await assert.rejects(fetchWeather(dhaka,controller.signal),{name:'AbortError'}); });
 test('temperature formatting and range bars tolerate null, NaN and zero length ranges', () => {
-  assert.equal(formatTemperature(67),'67°'); assert.equal(formatTemperature(32,'C'),'0°'); assert.equal(formatTemperature(null),'—'); assert.equal(formatTemperature(NaN),'—');
+  assert.equal(formatTemperature(28),'28°C'); assert.equal(formatTemperature(28,'fahrenheit'),'82°F'); assert.equal(formatTemperature(null),'—'); assert.equal(formatTemperature(NaN),'—');
   assert.deepEqual(getForecastBounds([{low:40,high:60},{low:null,high:80}]),{min:40,max:80});
   assert.deepEqual(getTemperatureRange(50,70,40,80),{left:.25,width:.5}); assert.deepEqual(getTemperatureRange(null,70,40,80),{left:0,width:0});
   assert.deepEqual(getTemperatureRange(50,50,50,50),{left:0,width:1}); assert.deepEqual(getForecastBounds([]),{min:0,max:0}); assert.deepEqual(getTemperatureRange(NaN,70,40,80),{left:0,width:0});
+});
+test('Fahrenheit API response is normalized to Celsius across current, feels-like, hourly and daily values', () => {
+  const raw=forecast();
+  raw.current.temperature_2m=68; raw.current.apparent_temperature=77;
+  raw.current_units.temperature_2m='°F'; raw.current_units.apparent_temperature='°F';
+  raw.hourly.temperature_2m=Array(168).fill(50); raw.hourly_units.temperature_2m='°F';
+  raw.daily.temperature_2m_min=Array(7).fill(32); raw.daily.temperature_2m_max=Array(7).fill(86);
+  raw.daily_units.temperature_2m_min='°F'; raw.daily_units.temperature_2m_max='°F';
+  const mapped=mapWeatherResponse(raw);
+  assert.equal(mapped.temperature,20); assert.equal(mapped.feelsLike,25);
+  assert.equal(mapped.hourlyForecast[0].temperature,10); assert.equal(mapped.low,0); assert.equal(mapped.high,30);
 });

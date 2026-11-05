@@ -1,7 +1,5 @@
 import type { DailyForecast } from '../types/weather.ts';
-export function formatTemperature(fahrenheit: number | null | undefined, unit: 'F' | 'C' = 'F'): string {
-  return typeof fahrenheit === 'number' && Number.isFinite(fahrenheit) ? `${Math.round(unit === 'C' ? (fahrenheit - 32) * 5 / 9 : fahrenheit)}°` : '—';
-}
+export { formatTemperature } from './temperature.ts';
 export function getForecastBounds(days: Pick<DailyForecast, 'low' | 'high'>[]) {
   const values = days.flatMap(day => [day.low, day.high]).filter((n): n is number => typeof n === 'number' && Number.isFinite(n));
   return values.length ? { min: Math.min(...values), max: Math.max(...values) } : { min: 0, max: 0 };

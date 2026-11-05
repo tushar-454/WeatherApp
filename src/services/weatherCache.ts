@@ -9,7 +9,7 @@ const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 export type WeatherSnapshot = { data?: WeatherLocation; updatedAt?: number; loading: boolean; error?: string };
 const EMPTY: WeatherSnapshot = { loading: false };
 export function weatherKey(location: Location): string {
-  return `${location.id}:${location.latitude}:${location.longitude}:F-mph-inch-v1`;
+  return `${location.id}:${location.latitude}:${location.longitude}:C-mph-inch-v1`;
 }
 function validWeather(value: unknown): value is WeatherLocation {
   if (!isRecord(value) || !validTimezone(value.timezone) || unixTime(value.observedAt) === null || !isRecord(value.units) || typeof value.units.windSpeed !== 'string' || typeof value.units.precipitation !== 'string') return false;
@@ -49,10 +49,19 @@ export function createWeatherCache(storage: Storage, request = fetchWeather, now
         const saved: unknown = JSON.parse(raw);
         if (!isRecord(saved) || saved.version !== 1 || !Array.isArray(saved.records)) return;
         for (const record of saved.records.slice(0, MAX_ENTRIES)) {
-          if (!isRecord(record) || typeof record.key !== 'string' || !/^[1-9]\d*:-?\d+(\.\d+)?:-?\d+(\.\d+)?:F-mph-inch-v1$/.test(record.key) || finite(record.updatedAt) === null || !validWeather(record.data)) continue;
+          if (!isRecord(record) || typeof record.key !== 'string' || !/^[1-9]\d*:-?\d+(\.\d+)?:-?\d+(\.\d+)?:[CF]-mph-inch-v1$/.test(record.key) || finite(record.updatedAt) === null || !validWeather(record.data)) continue;
           const updatedAt = record.updatedAt as number;
-          if (updatedAt > now() || now() - updatedAt >= MAX_AGE || entries.has(record.key)) continue;
-          entries.set(record.key, { data: record.data, updatedAt, loading: false });
+          const key = record.key.replace(':F-mph-inch-v1', ':C-mph-inch-v1');
+          if (updatedAt > now() || now() - updatedAt >= MAX_AGE || entries.has(key)) continue;
+          // Migrate the old Fahrenheit cache once; never mutate persisted objects.
+          const celsius = (n: number | null) => n === null ? null : (n - 32) * 5 / 9;
+          const old = record.data;
+          const data = record.key.includes(':F-mph-inch-v1') ? {
+            ...old, temperature: celsius(old.temperature), feelsLike: celsius(old.feelsLike), high: celsius(old.high), low: celsius(old.low),
+            hourlyForecast: old.hourlyForecast.map(row => ({ ...row, temperature: celsius(row.temperature) })),
+            weeklyForecast: old.weeklyForecast.map(row => ({ ...row, high: celsius(row.high), low: celsius(row.low) })),
+          } : old;
+          entries.set(key, { data, updatedAt, loading: false });
         }
         emit();
       } catch { /* A corrupt cache must never block live requests or Favorites. */ }

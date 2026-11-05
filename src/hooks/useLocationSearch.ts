@@ -1,8 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { createLocationSearch } from '@/services/locationSearch';
+import { createLocationSearch, normalizeSearchQuery } from '@/services/locationSearch';
 export function useLocationSearch(query: string) {
   const [store] = useState(() => createLocationSearch());
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-  useEffect(() => { store.setQuery(query); return store.cancel; }, [query, store]);
-  return { ...snapshot, retry: store.retry, pending: query.trim().length >= 2 && (query !== snapshot.query || snapshot.status === 'loading') };
+  useEffect(() => { store.setQuery(query); }, [query, store]);
+  useEffect(() => store.cancel, [store]);
+  return { ...snapshot, retry: store.retry, pending: query.trim().length >= 2 && (normalizeSearchQuery(query) !== normalizeSearchQuery(snapshot.query) || snapshot.status === 'loading') };
 }

@@ -13,6 +13,7 @@ export type DailyForecast = {
   date: string; day: string; low: number | null; high: number | null; conditionType: WeatherCondition;
   sunrise: number | null; sunset: number | null; uvIndex: number | null;
 };
+// All temperature measurements are canonical Celsius.
 export type WeatherLocation = {
   temperature: number | null; high: number | null; low: number | null; condition: string;
   conditionType: WeatherCondition; feelsLike: number | null; humidity: number | null;

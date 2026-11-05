@@ -6,11 +6,11 @@ export function forecast() {
   const day = Date.parse('2026-11-04T18:00:00Z') / 1000;
   return {
     timezone: 'Asia/Dhaka', utc_offset_seconds: 21600,
-    current: { time: instant / 1000, temperature_2m: 81.2, relative_humidity_2m: 64, apparent_temperature: 85.1, is_day: 1, precipitation: 0.01, weather_code: 2, wind_speed_10m: 7.2 },
-    current_units: { temperature_2m: '°F', apparent_temperature: '°F', wind_speed_10m: 'mp/h', precipitation: 'inch' },
-    hourly_units: { temperature_2m: '°F' }, daily_units: { temperature_2m_max: '°F', temperature_2m_min: '°F' },
-    hourly: { time: Array.from({ length: 168 }, (_, i) => day + i * 3600), temperature_2m: Array(168).fill(80), relative_humidity_2m: Array(168).fill(65), precipitation_probability: Array(168).fill(40), weather_code: Array(168).fill(2), is_day: Array.from({length:168}, (_,i) => i % 24 >= 6 && i % 24 < 18 ? 1 : 0) },
-    daily: { time: Array.from({ length: 7 }, (_, i) => day + i * 86400), temperature_2m_max: [87,86,85,84,83,82,81], temperature_2m_min: [70,71,72,73,74,75,76], weather_code: [2,3,45,61,71,95,0], sunrise: Array.from({ length: 7 }, (_, i) => day + i * 86400 + 21600), sunset: Array.from({ length: 7 }, (_, i) => day + i * 86400 + 64800), uv_index_max: [3,4,5,6,7,8,9] }
+    current: { time: instant / 1000, temperature_2m: 28, relative_humidity_2m: 64, apparent_temperature: 30, is_day: 1, precipitation: 0.01, weather_code: 2, wind_speed_10m: 7.2 },
+    current_units: { temperature_2m: '°C', apparent_temperature: '°C', wind_speed_10m: 'mp/h', precipitation: 'inch' },
+    hourly_units: { temperature_2m: '°C' }, daily_units: { temperature_2m_max: '°C', temperature_2m_min: '°C' },
+    hourly: { time: Array.from({ length: 168 }, (_, i) => day + i * 3600), temperature_2m: Array(168).fill(27), relative_humidity_2m: Array(168).fill(65), precipitation_probability: Array(168).fill(40), weather_code: Array(168).fill(2), is_day: Array.from({length:168}, (_,i) => i % 24 >= 6 && i % 24 < 18 ? 1 : 0) },
+    daily: { time: Array.from({ length: 7 }, (_, i) => day + i * 86400), temperature_2m_max: [31,30,29,28,27,26,25], temperature_2m_min: [20,21,22,23,24,25,24], weather_code: [2,3,45,61,71,95,0], sunrise: Array.from({ length: 7 }, (_, i) => day + i * 86400 + 21600), sunset: Array.from({ length: 7 }, (_, i) => day + i * 86400 + 64800), uv_index_max: [3,4,5,6,7,8,9] }
   };
 }
 export function memory(initial = {}) {

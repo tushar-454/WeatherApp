@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FavoriteCardSkeleton, WeatherLocationCard } from '@/components/WeatherLocationCard';
 import { LocationSearchCard, SearchCardSkeleton } from '@/components/LocationSearchCard';
+import { TemperatureUnitMenu } from '@/components/TemperatureUnitMenu';
 import { WeatherSearchInput } from '@/components/WeatherSearchInput';
 import { useFavorites } from '@/state/FavoritesProvider';
 import { useLocationSearch } from '@/hooks/useLocationSearch';
@@ -14,6 +15,7 @@ type Row = { id: string; location?: Location };
 const skeletonRows: Row[] = Array.from({ length: 3 }, (_, i) => ({ id: `skeleton-${i}` }));
 export default function LocationsScreen() {
   const [query, setQuery] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
   const { locations: favorites, status, saveError, reload, retrySave, unresolvedLegacyIds } = useFavorites();
   const search = useLocationSearch(query);
   const searching = query.trim().length > 0;
@@ -41,9 +43,9 @@ export default function LocationsScreen() {
     <LinearGradient colors={['#1c3d5b', '#285a78', '#163c58']} style={{ position: 'absolute', inset: 0 }} />
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <View className="mx-auto w-full max-w-[600px] flex-1" style={{ paddingTop: insets.top }}>
-        <View className="px-5 pb-3 pt-2"><Text accessibilityRole="header" className="text-[34px] font-bold tracking-[-0.8px] text-white">Weather</Text></View>
+        <View className="px-5 pb-3 pt-2"><Text accessibilityRole="header" className="text-[34px] font-bold tracking-[-0.8px] text-white">Weather</Text><Pressable accessibilityRole="button" accessibilityLabel="Temperature units" accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen(open => !open)} style={{ position: 'absolute', right: 16, top: 8, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="ellipsis-horizontal" size={27} color="white" /></Pressable></View>
         <FlatList data={rows} keyExtractor={item => item.id}
-          renderItem={({ item }) => !item.location ? searching ? <SearchCardSkeleton /> : <FavoriteCardSkeleton /> : searching ? <LocationSearchCard location={item.location} pending={pending || search.query !== query} /> : <WeatherLocationCard location={item.location} />}
+          renderItem={({ item }) => !item.location ? searching ? <SearchCardSkeleton /> : <FavoriteCardSkeleton /> : searching ? <LocationSearchCard location={item.location} pending={pending} /> : <WeatherLocationCard location={item.location} />}
           contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 8, flexGrow: 1 }}
           refreshControl={!searching ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor="white" colors={['#ffffff']} /> : undefined}
           showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
@@ -61,5 +63,6 @@ export default function LocationsScreen() {
         <View className="px-[18px] pt-2" style={{ paddingBottom: keyboardVisible ? 12 : Math.max(insets.bottom, 12) }}><WeatherSearchInput value={query} onChangeText={setQuery} /></View>
       </View>
     </KeyboardAvoidingView>
+    {menuOpen && <TemperatureUnitMenu top={insets.top + 56} onDismiss={() => setMenuOpen(false)} />}
   </View>;
 }

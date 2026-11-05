@@ -27,7 +27,7 @@ export function mapWeatherResponse(raw: unknown): WeatherLocation {
   const currentUnits = isRecord(raw.current_units) ? raw.current_units : {};
   const hourlyUnits = isRecord(raw.hourly_units) ? raw.hourly_units : {};
   const dailyUnits = isRecord(raw.daily_units) ? raw.daily_units : {};
-  const temperature = (v: unknown, unit: unknown) => { const n = finite(v); return n === null ? null : unit === '°F' ? n : unit === '°C' ? n * 9 / 5 + 32 : null; };
+  const temperature = (v: unknown, unit: unknown) => { const n = finite(v); return n === null ? null : unit === '°C' ? n : unit === '°F' ? (n - 32) * 5 / 9 : null; };
   const hourly = isRecord(raw.hourly) ? raw.hourly : {};
   const daily = isRecord(raw.daily) ? raw.daily : {};
   const times = Array.isArray(hourly.time) ? hourly.time : [];

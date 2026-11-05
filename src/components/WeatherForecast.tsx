@@ -4,9 +4,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ScrollView, Text, View } from 'react-native';
 import type { PropsWithChildren } from 'react';
 import type { WeatherLocation } from '@/types/weather';
-import { formatTemperature as temp, getForecastBounds, getTemperatureRange } from '@/utils/weather';
+import { getForecastBounds, getTemperatureRange } from '@/utils/weather';
 import { localDate, visibleHourly } from '@/services/weatherMapper';
 import { WeatherConditionIcon } from './WeatherConditionIcon';
+import { TemperatureText } from './TemperatureText';
 import { WeatherSkeleton } from './WeatherSkeleton';
 export function ForecastPanel({ children, testID }: PropsWithChildren<{ testID?: string }>) {
   return <View testID={testID} className="mb-3 overflow-hidden rounded-[18px] bg-[#145c9b]/40">{children}</View>;
@@ -20,7 +21,7 @@ export function HourlyForecast({ location, loading }: { location?: WeatherLocati
       {hours.map((hour, index) => <View key={hour?.time ?? `hour-${index}`} className="w-[63px] items-center gap-4">
         {loading ? <WeatherSkeleton width={28} height={17} /> : <Text className="text-[14px] font-medium text-white">{hour?.hour ?? '—'}</Text>}
         <View className="h-8 items-center justify-center">{loading ? <WeatherSkeleton width={30} height={27} /> : <WeatherConditionIcon condition={hour?.conditionType ?? 'unknown'} size={27} />}</View>
-        {loading ? <WeatherSkeleton width={34} height={24} /> : <Text className="text-[20px] font-medium text-white">{temp(hour?.temperature)}</Text>}
+        {loading ? <WeatherSkeleton width={34} height={24} /> : <TemperatureText value={hour?.temperature} />}
       </View>)}
     </ScrollView>
   </ForecastPanel>;
@@ -39,12 +40,12 @@ export function WeeklyForecast({ location, loading }: { location?: WeatherLocati
       return <View key={day?.date ?? `day-${index}`} className={`h-[51px] flex-row items-center gap-2 ${index === 6 ? '' : 'border-b border-white/15'}`}>
         <View className="w-[55px]">{loading ? <WeatherSkeleton width={42} height={20} /> : <Text className="text-[19px] font-medium text-white">{label}</Text>}</View>
         <View className="w-8 items-center">{loading ? <WeatherSkeleton width={25} height={25} /> : <WeatherConditionIcon condition={day?.conditionType ?? 'unknown'} size={25} />}</View>
-        <View className="w-[37px] items-end">{loading ? <WeatherSkeleton width={30} height={20} /> : <Text className="text-[19px] text-[#bfdcf2]" style={{ fontVariant: ['tabular-nums'] }}>{temp(day?.low)}</Text>}</View>
+        <View className="w-[45px] items-end">{loading ? <WeatherSkeleton width={30} height={20} /> : <TemperatureText value={day?.low} color="#bfdcf2" />}</View>
         <View className="mx-1 h-1 flex-1 rounded-full bg-[#205a86]/70">
           {loading ? <View className="h-1 rounded-full bg-white/20" /> : <LinearGradient colors={['#b6d94b', '#ffcf3a', '#ff963e']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', height: 4, borderRadius: 3, left: `${range.left * 100}%`, width: `${range.width * 100}%` }} />}
           {day?.date === today && location?.temperature != null && range.width > 0 && <View style={{ position: 'absolute', left: `${current * 100}%`, top: -1, width: 6, height: 6, marginLeft: -3, borderRadius: 3, backgroundColor: 'white', borderWidth: 1, borderColor: '#5d91b6' }} />}
         </View>
-        <View className="w-[34px] items-end">{loading ? <WeatherSkeleton width={30} height={20} /> : <Text className="text-[19px] text-white" style={{ fontVariant: ['tabular-nums'] }}>{temp(day?.high)}</Text>}</View>
+        <View className="w-[45px] items-end">{loading ? <WeatherSkeleton width={30} height={20} /> : <TemperatureText value={day?.high} />}</View>
       </View>;
     })}</View>
   </ForecastPanel>;
